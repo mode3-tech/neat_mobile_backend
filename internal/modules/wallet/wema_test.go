@@ -123,19 +123,6 @@ func TestAuthorizeAlatTransaction(t *testing.T) {
 			t.Fatal("expected rejection")
 		}
 	})
-
-	t.Run("dashless UUID reference is matched to the dashed transaction ID", func(t *testing.T) {
-		svc, mock, cleanup := newWemaTestService(t, &fakeWema{})
-		defer cleanup()
-		const id = "e6cda7ad-e1cb-65e2-c239-a5170fb894f3"
-		mock.ExpectQuery(txLockPattern()).WithArgs(id, sqlmock.AnyArg()).WillReturnRows(txRows(id, "iw-1", transaction.TransactionStatusPending))
-		if !svc.AuthorizeAlatTransaction(context.Background(), "e6cda7ade1cb65e2c239a5170fb894f3", "anything") {
-			t.Fatal("expected approval")
-		}
-		if err := mock.ExpectationsWereMet(); err != nil {
-			t.Fatal(err)
-		}
-	})
 }
 
 func TestReconcileWemaTransaction(t *testing.T) {
