@@ -75,21 +75,26 @@ func TestAlatDo_WalletEnvelopeErrorMessage(t *testing.T) {
 	}
 }
 
-func TestAlatDo_DebitWalletUsesAccessHeaderOnly(t *testing.T) {
+func TestAlatDo_AuthHeadersByEndpoint(t *testing.T) {
 	got := map[string]string{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got[r.URL.Path] = r.Header.Get("Access") + "|" + r.Header.Get("x-api-key")
+		got[r.URL.Path] = r.Header.Get("Access") + "|" + r.Header.Get("x-api-key") + "|" + r.Header.Get("Ocp-Apim-Subscription-Key")
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer srv.Close()
 	a := NewAlat(srv.URL, "key", "sub", "")
-	for _, p := range []string{"/debit-wallet/api/Shared/ProcessClientTransfer", "/credit-wallet/api/x"} {
+	want := map[string]string{
+		"/debit-wallet/api/Shared/ProcessClientTransfer":          "key||sub",
+		"/debit-wallet/api/Shared/AccountNameEnquiry/Wallet/0459": "|key|sub",
+		"/debit-wallet/api/Shared/GetAllBanks":                    "|key|sub",
+		"/credit-wallet/api/x":                                    "|key|sub",
+	}
+	for p := range want {
 		_, _ = alatDo[AlatClientTransferResponse](context.Background(), a, http.MethodPost, srv.URL+p, map[string]string{})
 	}
-	if got["/debit-wallet/api/Shared/ProcessClientTransfer"] != "key|" {
-		t.Fatalf("debit wallet headers = %q", got["/debit-wallet/api/Shared/ProcessClientTransfer"])
-	}
-	if got["/credit-wallet/api/x"] != "|key" {
-		t.Fatalf("credit wallet headers = %q", got["/credit-wallet/api/x"])
+	for p, w := range want {
+		if got[p] != w {
+			t.Errorf("%s headers = %q, want %q", p, got[p], w)
+		}
 	}
 }
