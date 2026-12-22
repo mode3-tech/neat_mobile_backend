@@ -71,7 +71,7 @@ type AccountClosure struct {
 }
 
 func (AccountClosure) TableName() string {
-	return "account_closures"
+	return "wallet_account_closures"
 }
 
 type AccountClosureEvent struct {
@@ -94,5 +94,5 @@ type AccountClosureEvent struct {
 }
 
 func (AccountClosureEvent) TableName() string {
-	return "account_closure_events"
+	return "wallet_account_closure_events"
 }
