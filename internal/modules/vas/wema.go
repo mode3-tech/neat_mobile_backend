@@ -263,20 +263,20 @@ func (s *Service) wemaDataProducts(ctx context.Context, categoryID, billerID, si
 	return nil, 0, 0, 0, 0, false, false, fmt.Errorf("wema vas: data network %d not found", billerID)
 }
 
-func (s *Service) getWemaAirtime(ctx context.Context, payload AirtimePayload, mobileUserID, phoneNumber string, wallet *CustomerWallet) (*vasprovider.ISPResponse, error) {
+func (s *Service) getWemaAirtime(ctx context.Context, payload AirtimePayload, amount int64, mobileUserID, phoneNumber string, wallet *CustomerWallet) (*vasprovider.ISPResponse, error) {
 	if s.Wema == nil {
 		return nil, appErr.ErrWemaUnavailable
 	}
 	if payload.UseCashback {
 		return nil, appErr.ErrWemaCashbackUnsupported
 	}
-	if payload.Amount < 100 || payload.Amount > 10000 {
+	if amount < 100 || amount > 10000 {
 		return nil, appErr.ErrInvalidISPAmount
 	}
 	if err := s.PinVerifier.VerifyTransactionPin(ctx, mobileUserID, strings.TrimSpace(payload.Pin)); err != nil {
 		return nil, err
 	}
-	if err := s.checkWemaBalance(ctx, wallet, float64(payload.Amount)); err != nil {
+	if err := s.checkWemaBalance(ctx, wallet, float64(amount)); err != nil {
 		return nil, err
 	}
 	network := strings.TrimSpace(payload.Network)
@@ -286,20 +286,20 @@ func (s *Service) getWemaAirtime(ctx context.Context, payload AirtimePayload, mo
 			network = ExtractBillingCompanyName(network)
 		}
 	}
-	txID, err := s.createWemaVASTransaction(ctx, wallet, TransactionCategoryAirtime, "Airtime", payload.Amount*100, 0, network, phoneNumber, "airtime")
+	txID, err := s.createWemaVASTransaction(ctx, wallet, TransactionCategoryAirtime, "Airtime", amount*100, 0, network, phoneNumber, "airtime")
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.Wema.PurchaseAirtime(ctx, wallet.AccountNumber, network, phoneNumber, float64(payload.Amount), txID)
+	resp, err := s.Wema.PurchaseAirtime(ctx, wallet.AccountNumber, network, phoneNumber, float64(amount), txID)
 	if err != nil {
 		handledErr := s.handleWemaVASCallError(ctx, mobileUserID, txID, wallet.AvailableBalance, err, appErr.ErrGettingAirtime)
 		if errors.Is(handledErr, appErr.ErrVASAmbiguous) {
-			return wemaAirtimeResult(txID, "", "Pending ALAT confirmation", network, phoneNumber, float64(payload.Amount), false), nil
+			return wemaAirtimeResult(txID, "", "Pending ALAT confirmation", network, phoneNumber, float64(amount), false), nil
 		}
 		return nil, handledErr
 	}
 	status, message := wemaVASStatus(resp)
-	if err := s.finishWemaVASTransaction(ctx, wallet, txID, payload.Amount*100, status, "airtime", message); err != nil {
+	if err := s.finishWemaVASTransaction(ctx, wallet, txID, amount*100, status, "airtime", message); err != nil {
 		return nil, err
 	}
 	if status == walletmodule.ProviderTransferFailed {
@@ -308,43 +308,43 @@ func (s *Service) getWemaAirtime(ctx context.Context, payload AirtimePayload, mo
 	if status == walletmodule.ProviderTransferPending && message == "" {
 		message = "Pending ALAT confirmation"
 	}
-	return wemaAirtimeResult(txID, wemaVASReference(resp), message, network, phoneNumber, float64(payload.Amount), status == walletmodule.ProviderTransferSuccessful), nil
+	return wemaAirtimeResult(txID, wemaVASReference(resp), message, network, phoneNumber, float64(amount), status == walletmodule.ProviderTransferSuccessful), nil
 }
 
-func (s *Service) getWemaData(ctx context.Context, payload DataPayload, mobileUserID, phoneNumber string, wallet *CustomerWallet) (*vasprovider.ISPResponse, error) {
+func (s *Service) getWemaData(ctx context.Context, payload DataPayload, amount int64, mobileUserID, phoneNumber string, wallet *CustomerWallet) (*vasprovider.ISPResponse, error) {
 	if s.Wema == nil {
 		return nil, appErr.ErrWemaUnavailable
 	}
 	if payload.UseCashback {
 		return nil, appErr.ErrWemaCashbackUnsupported
 	}
-	if payload.Amount < 100 || payload.Amount > 10000 {
+	if amount < 100 || amount > 10000 {
 		return nil, appErr.ErrInvalidISPAmount
 	}
 	if err := s.PinVerifier.VerifyTransactionPin(ctx, mobileUserID, strings.TrimSpace(payload.Pin)); err != nil {
 		return nil, err
 	}
-	if err := s.checkWemaBalance(ctx, wallet, float64(payload.Amount)); err != nil {
+	if err := s.checkWemaBalance(ctx, wallet, float64(amount)); err != nil {
 		return nil, err
 	}
 	network, packageCode, err := s.wemaDataSelection(payload)
 	if err != nil {
 		return nil, err
 	}
-	txID, err := s.createWemaVASTransaction(ctx, wallet, TransactionCategoryMobileData, "Mobile Data", payload.Amount*100, 0, network, phoneNumber, "data")
+	txID, err := s.createWemaVASTransaction(ctx, wallet, TransactionCategoryMobileData, "Mobile Data", amount*100, 0, network, phoneNumber, "data")
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.Wema.PurchaseData(ctx, wallet.AccountNumber, network, phoneNumber, packageCode, float64(payload.Amount), txID)
+	resp, err := s.Wema.PurchaseData(ctx, wallet.AccountNumber, network, phoneNumber, packageCode, float64(amount), txID)
 	if err != nil {
 		handledErr := s.handleWemaVASCallError(ctx, mobileUserID, txID, wallet.AvailableBalance, err, appErr.ErrGettingData)
 		if errors.Is(handledErr, appErr.ErrVASAmbiguous) {
-			return wemaAirtimeResult(txID, "", "Pending ALAT confirmation", network, phoneNumber, float64(payload.Amount), false), nil
+			return wemaAirtimeResult(txID, "", "Pending ALAT confirmation", network, phoneNumber, float64(amount), false), nil
 		}
 		return nil, handledErr
 	}
 	status, message := wemaVASStatus(resp)
-	if err := s.finishWemaVASTransaction(ctx, wallet, txID, payload.Amount*100, status, "data", message); err != nil {
+	if err := s.finishWemaVASTransaction(ctx, wallet, txID, amount*100, status, "data", message); err != nil {
 		return nil, err
 	}
 	if status == walletmodule.ProviderTransferFailed {
@@ -353,7 +353,7 @@ func (s *Service) getWemaData(ctx context.Context, payload DataPayload, mobileUs
 	if status == walletmodule.ProviderTransferPending && message == "" {
 		message = "Pending ALAT confirmation"
 	}
-	return wemaAirtimeResult(txID, wemaVASReference(resp), message, network, phoneNumber, float64(payload.Amount), status == walletmodule.ProviderTransferSuccessful), nil
+	return wemaAirtimeResult(txID, wemaVASReference(resp), message, network, phoneNumber, float64(amount), status == walletmodule.ProviderTransferSuccessful), nil
 }
 
 func wemaAirtimeResult(txID, reference, message, network, phoneNumber string, amount float64, successful bool) *vasprovider.ISPResponse {
@@ -457,7 +457,7 @@ func (s *Service) payWemaBill(ctx context.Context, mobileUserID string, wallet *
 	return resp, txID, nil
 }
 
-func (s *Service) payWemaElectricity(ctx context.Context, payload PayElectricityPayload, mobileUserID string, wallet *CustomerWallet, userName, phoneNumber string) (*vasprovider.PayElectricityResponse, error) {
+func (s *Service) payWemaElectricity(ctx context.Context, payload PayElectricityPayload, amount int64, mobileUserID string, wallet *CustomerWallet, userName, phoneNumber string) (*vasprovider.PayElectricityResponse, error) {
 	if payload.UseCashback {
 		return nil, appErr.ErrWemaCashbackUnsupported
 	}
@@ -468,10 +468,10 @@ func (s *Service) payWemaElectricity(ctx context.Context, payload PayElectricity
 	if err != nil {
 		return nil, err
 	}
-	resp, txID, err := s.payWemaBill(ctx, mobileUserID, wallet, packageID, payload.AccountNumber, payload.Amount, payload.Charge, "electricity", userName, phoneNumber)
+	resp, txID, err := s.payWemaBill(ctx, mobileUserID, wallet, packageID, payload.AccountNumber, amount, payload.Charge, "electricity", userName, phoneNumber)
 	if err != nil {
 		if errors.Is(err, appErr.ErrVASAmbiguous) {
-			return wemaElectricityResult(txID, "", "Pending ALAT confirmation", payload.AccountNumber, payload.Amount, userName, false), nil
+			return wemaElectricityResult(txID, "", "Pending ALAT confirmation", payload.AccountNumber, amount, userName, false), nil
 		}
 		return nil, err
 	}
@@ -482,7 +482,7 @@ func (s *Service) payWemaElectricity(ctx context.Context, payload PayElectricity
 	if status == walletmodule.ProviderTransferPending && message == "" {
 		message = "Pending ALAT confirmation"
 	}
-	result := wemaElectricityResult(txID, wemaVASReference(resp), message, payload.AccountNumber, payload.Amount, userName, status == walletmodule.ProviderTransferSuccessful)
+	result := wemaElectricityResult(txID, wemaVASReference(resp), message, payload.AccountNumber, amount, userName, status == walletmodule.ProviderTransferSuccessful)
 	if resp != nil && resp.Result != nil {
 		result.Data.Token = strings.TrimSpace(resp.Result.Value)
 	}
@@ -503,7 +503,7 @@ func wemaElectricityResult(txID, reference, message, accountNumber string, amoun
 	return out
 }
 
-func (s *Service) payWemaCable(ctx context.Context, payload PayCablePayload, mobileUserID string, wallet *CustomerWallet, userName, phoneNumber string) (*vasprovider.PayCableResponse, error) {
+func (s *Service) payWemaCable(ctx context.Context, payload PayCablePayload, amount int64, mobileUserID string, wallet *CustomerWallet, userName, phoneNumber string) (*vasprovider.PayCableResponse, error) {
 	if payload.UseCashback {
 		return nil, appErr.ErrWemaCashbackUnsupported
 	}
@@ -514,10 +514,10 @@ func (s *Service) payWemaCable(ctx context.Context, payload PayCablePayload, mob
 	if err != nil {
 		return nil, err
 	}
-	resp, txID, err := s.payWemaBill(ctx, mobileUserID, wallet, packageID, payload.AccountNumber, payload.Amount, payload.Charge, "cable", userName, phoneNumber)
+	resp, txID, err := s.payWemaBill(ctx, mobileUserID, wallet, packageID, payload.AccountNumber, amount, payload.Charge, "cable", userName, phoneNumber)
 	if err != nil {
 		if errors.Is(err, appErr.ErrVASAmbiguous) {
-			return wemaCableResult(txID, "", "Pending ALAT confirmation", payload.AccountNumber, payload.Amount, userName, false), nil
+			return wemaCableResult(txID, "", "Pending ALAT confirmation", payload.AccountNumber, amount, userName, false), nil
 		}
 		return nil, err
 	}
@@ -528,7 +528,7 @@ func (s *Service) payWemaCable(ctx context.Context, payload PayCablePayload, mob
 	if status == walletmodule.ProviderTransferPending && message == "" {
 		message = "Pending ALAT confirmation"
 	}
-	return wemaCableResult(txID, wemaVASReference(resp), message, payload.AccountNumber, payload.Amount, userName, status == walletmodule.ProviderTransferSuccessful), nil
+	return wemaCableResult(txID, wemaVASReference(resp), message, payload.AccountNumber, amount, userName, status == walletmodule.ProviderTransferSuccessful), nil
 }
 
 func wemaCableResult(txID, reference, message, accountNumber string, amount int64, userName string, successful bool) *vasprovider.PayCableResponse {
