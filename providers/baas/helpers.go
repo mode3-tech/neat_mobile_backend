@@ -46,9 +46,9 @@ func alatDo[T any](ctx context.Context, a *Alat, method, url string, body any) (
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	// The Debit Wallet API authenticates with "Access" (the API key) and the
-	// subscription key only; every other ALAT API uses x-api-key.
-	if strings.Contains(req.URL.Path, alatDebitWalletAPI+"/") {
+	// ProcessClientTransfer authenticates with "Access" (the API key) and the
+	// subscription key only; every other ALAT call uses x-api-key.
+	if strings.HasSuffix(req.URL.Path, "/debit-wallet/api/Shared/ProcessClientTransfer") {
 		req.Header.Set("Access", a.APIKey)
 	} else {
 		req.Header.Set("x-api-key", a.APIKey)

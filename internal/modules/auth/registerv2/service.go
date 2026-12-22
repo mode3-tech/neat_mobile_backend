@@ -482,6 +482,7 @@ func (s *Service) registerDemo(ctx context.Context, existingUser *models.User, r
 		return nil, err
 	}
 	return &RegisterResponse{
+		Status:       RegistrationStatusCompleted,
 		AccessToken:  session.AccessToken,
 		RefreshToken: session.RefreshToken,
 	}, nil
