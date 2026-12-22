@@ -193,7 +193,14 @@ func (s *Service) GetAirtime(ctx context.Context, payload AirtimePayload, mobile
 		s.logVASAudit(ctx, mobileUserID, "", auditlog.StatusFailure, map[string]interface{}{"reason_for_failure": err.Error(), "type": "airtime"})
 		return nil, err
 	}
-	amount := payload.Amount
+	// The client sends naira; convert to kobo once, here. amount (whole naira)
+	// is derived from it for the provider calls, which take naira.
+	amountKobo, ok := nairaToKobo(payload.Amount)
+	if !ok {
+		log.Printf("vas service: invalid airtime amount %v (must be a whole naira amount greater than 0)", payload.Amount)
+		return nil, appErr.ErrInvalidISPAmount
+	}
+	amount := amountKobo / 100
 
 	if amount < 100.00 {
 		log.Println("vas service: amount is less than NGN 100")
@@ -214,7 +221,7 @@ func (s *Service) GetAirtime(ctx context.Context, payload AirtimePayload, mobile
 		return nil, appErr.ErrGettingAirtime
 	}
 	if s.isWemaWallet(wallet) {
-		return s.getWemaAirtime(ctx, payload, mobileUserID, localizedPhone, wallet)
+		return s.getWemaAirtime(ctx, payload, amount, mobileUserID, localizedPhone, wallet)
 	}
 
 	cashbackBalance, err := s.Repo.GetLatestCashbackBalance(ctx, mobileUserID)
@@ -224,7 +231,6 @@ func (s *Service) GetAirtime(ctx context.Context, payload AirtimePayload, mobile
 		return nil, appErr.ErrGettingAirtime
 	}
 
-	amountKobo := amount * 100
 	if payload.UseCashback {
 		return s.getAirtimeWithCashback(ctx, payload, mobileUserID, wallet, cashbackBalance, amountKobo, requestID, uniqueCode, localizedPhone, amount)
 	}
@@ -372,7 +378,14 @@ func (s *Service) GetData(ctx context.Context, payload DataPayload, mobileUserID
 		s.logVASAudit(ctx, mobileUserID, "", auditlog.StatusFailure, map[string]interface{}{"reason_for_failure": err.Error(), "type": "data"})
 		return nil, err
 	}
-	amount := payload.Amount
+	// The client sends naira; convert to kobo once, here. amount (whole naira)
+	// is derived from it for the provider calls, which take naira.
+	amountKobo, ok := nairaToKobo(payload.Amount)
+	if !ok {
+		log.Printf("vas service: invalid data amount %v (must be a whole naira amount greater than 0)", payload.Amount)
+		return nil, appErr.ErrInvalidISPAmount
+	}
+	amount := amountKobo / 100
 
 	if amount < 100 {
 		log.Println("vas service: data amount is less than NGN 100")
@@ -393,7 +406,7 @@ func (s *Service) GetData(ctx context.Context, payload DataPayload, mobileUserID
 		return nil, appErr.ErrGettingData
 	}
 	if s.isWemaWallet(wallet) {
-		return s.getWemaData(ctx, payload, mobileUserID, localizedPhone, wallet)
+		return s.getWemaData(ctx, payload, amount, mobileUserID, localizedPhone, wallet)
 	}
 
 	cashbackBalance, err := s.Repo.GetLatestCashbackBalance(ctx, mobileUserID)
@@ -403,7 +416,6 @@ func (s *Service) GetData(ctx context.Context, payload DataPayload, mobileUserID
 		return nil, appErr.ErrGettingData
 	}
 
-	amountKobo := amount * 100
 	if payload.UseCashback {
 		return s.getDataWithCashback(ctx, payload, mobileUserID, wallet, cashbackBalance, amountKobo, requestID, uniqueCode, localizedPhone, amount)
 	}
@@ -564,7 +576,14 @@ func (s *Service) PayElectricity(ctx context.Context, payload PayElectricityPayl
 	requestID := uuid.NewString()
 	uniqueCode := strings.TrimSpace(payload.UniqueCode)
 	accountNumber := strings.TrimSpace(payload.AccountNumber)
-	amount := payload.Amount
+	// The client sends naira; convert to kobo once, here. amount (whole naira)
+	// is derived from it for the provider calls, which take naira.
+	amountKobo, ok := nairaToKobo(payload.Amount)
+	if !ok {
+		log.Printf("vas service: invalid electricity amount %v (must be a whole naira amount greater than 0)", payload.Amount)
+		return nil, appErr.ErrInvalidRequestBody
+	}
+	amount := amountKobo / 100
 
 	wallet, err := s.WalletService.GetBalance(ctx, mobileUserID)
 	if err != nil {
@@ -581,7 +600,7 @@ func (s *Service) PayElectricity(ctx context.Context, payload PayElectricityPayl
 		if err != nil {
 			return nil, err
 		}
-		return s.payWemaElectricity(ctx, payload, mobileUserID, wallet, user.FullName, phoneNumber)
+		return s.payWemaElectricity(ctx, payload, amount, mobileUserID, wallet, user.FullName, phoneNumber)
 	}
 
 	cashbackBalance, err := s.Repo.GetLatestCashbackBalance(ctx, mobileUserID)
@@ -603,7 +622,6 @@ func (s *Service) PayElectricity(ctx context.Context, payload PayElectricityPayl
 		return nil, appErr.ErrPayingElectricityBill
 	}
 
-	amountKobo := amount * 100
 	if payload.UseCashback {
 		return s.payElectricityWithCashback(ctx, payload, mobileUserID, wallet, cashbackBalance, amountKobo, requestID, uniqueCode, accountNumber, amount, user)
 	}
@@ -802,7 +820,14 @@ func (s *Service) PayCable(ctx context.Context, payload PayCablePayload, mobileU
 	requestID := uuid.NewString()
 	uniqueCode := strings.TrimSpace(payload.UniqueCode)
 	accountNumber := strings.TrimSpace(payload.AccountNumber)
-	amount := payload.Amount
+	// The client sends naira; convert to kobo once, here. amount (whole naira)
+	// is derived from it for the provider calls, which take naira.
+	amountKobo, ok := nairaToKobo(payload.Amount)
+	if !ok {
+		log.Printf("vas service: invalid cable amount %v (must be a whole naira amount greater than 0)", payload.Amount)
+		return nil, appErr.ErrInvalidRequestBody
+	}
+	amount := amountKobo / 100
 
 	wallet, err := s.WalletService.GetBalance(ctx, mobileUserID)
 	if err != nil {
@@ -827,7 +852,7 @@ func (s *Service) PayCable(ctx context.Context, payload PayCablePayload, mobileU
 		if err != nil {
 			return nil, err
 		}
-		return s.payWemaCable(ctx, payload, mobileUserID, wallet, user.FullName, phoneNumber)
+		return s.payWemaCable(ctx, payload, amount, mobileUserID, wallet, user.FullName, phoneNumber)
 	}
 
 	cashbackBalance, err := s.Repo.GetLatestCashbackBalance(ctx, mobileUserID)
@@ -837,7 +862,6 @@ func (s *Service) PayCable(ctx context.Context, payload PayCablePayload, mobileU
 		return nil, appErr.ErrPayingCableBill
 	}
 
-	amountKobo := amount * 100
 	if payload.UseCashback {
 		return s.payCableWithCashback(ctx, payload, mobileUserID, wallet, cashbackBalance, amountKobo, requestID, uniqueCode, accountNumber, amount, user)
 	}
