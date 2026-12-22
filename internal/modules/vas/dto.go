@@ -1,22 +1,22 @@
 package vas
 
 type AirtimePayload struct {
-	UniqueCode  string `json:"unique_code" binding:"required"`
-	Network     string `json:"network"`
-	PhoneNumber string `json:"phone_number" binding:"required"`
-	Amount      int64  `json:"amount" binding:"required,gt=0"`
-	Pin         string `json:"pin" binding:"required"`
-	UseCashback bool   `json:"use_cashback"`
+	UniqueCode  string  `json:"unique_code" binding:"required"`
+	Network     string  `json:"network"`
+	PhoneNumber string  `json:"phone_number" binding:"required"`
+	Amount      float64 `json:"amount" binding:"required,gt=0"`
+	Pin         string  `json:"pin" binding:"required"`
+	UseCashback bool    `json:"use_cashback"`
 }
 
 type DataPayload struct {
-	UniqueCode  string `json:"unique_code" binding:"required"`
-	Network     string `json:"network"`
-	PackageCode int    `json:"package_code"`
-	PhoneNumber string `json:"phone_number" binding:"required"`
-	Amount      int64  `json:"amount" binding:"required,gt=0"`
-	Pin         string `json:"pin" binding:"required"`
-	UseCashback bool   `json:"use_cashback"`
+	UniqueCode  string  `json:"unique_code" binding:"required"`
+	Network     string  `json:"network"`
+	PackageCode int     `json:"package_code"`
+	PhoneNumber string  `json:"phone_number" binding:"required"`
+	Amount      float64 `json:"amount" binding:"required,gt=0"`
+	Pin         string  `json:"pin" binding:"required"`
+	UseCashback bool    `json:"use_cashback"`
 }
 
 type ElectricityValidationPayload struct {
@@ -31,7 +31,7 @@ type PayElectricityPayload struct {
 	Charge        float64     `json:"charge"`
 	AccountNumber string      `json:"account_number" binding:"required"`
 	AccountType   AccountType `json:"account_type" binding:"required"`
-	Amount        int64       `json:"amount" binding:"required,gt=0"`
+	Amount        float64     `json:"amount" binding:"required,gt=0"`
 	Pin           string      `json:"pin" binding:"required"`
 	UseCashback   bool        `json:"use_cashback"`
 }
@@ -49,7 +49,7 @@ type PayCablePayload struct {
 	AccountNumber string  `json:"account_number" binding:"required"`
 	AccountType   string  `json:"account_type" binding:"required"`
 	NoOfMonth     int     `json:"no_of_month" binding:"required,gt=0"`
-	Amount        int64   `json:"amount" binding:"required,gt=0"`
+	Amount        float64 `json:"amount" binding:"required,gt=0"`
 	Pin           string  `json:"pin" binding:"required"`
 	UseCashback   bool    `json:"use_cashback"`
 }
